@@ -64,9 +64,95 @@ function calculateRentalCost(consoleType: string, hours: number, isMember: boole
     return { discount, total };
 }
 
-// Fungsi 2: Menambah transaksi baru (Create - akan dilengkapi di Progress 3)
-function createTransaction(): void {
-    console.log("\n[INFO] Fitur Create akan diimplementasikan pada Progress 3.");
+// Counter untuk ID unik transaksi (RNT-001, RNT-002, dst.)
+let transactionCounter: number = 1;
+
+// Fungsi 2: Menambah transaksi baru (Create - Progress 3)
+async function createTransaction(): Promise<void> {
+    console.log("\n==========================================");
+    console.log("     TAMBAH TRANSAKSI RENTAL (CREATE)     ");
+    console.log("==========================================");
+
+    // 1. Validasi Nama Pelanggan (tidak boleh kosong)
+    let customerName: string = "";
+    while (true) {
+        const inputName: string = (await askQuestion("Masukkan Nama Pelanggan: ")).trim();
+        if (inputName !== "") {
+            customerName = inputName;
+            break;
+        }
+        console.log("[ERROR] Nama pelanggan tidak boleh kosong!");
+    }
+
+    // 2. Validasi Tipe Konsol (PS3 / PS4 / PS5)
+    let consoleType: string = "";
+    while (true) {
+        const inputConsole: string = (await askQuestion("Pilih Tipe Konsol (PS3/PS4/PS5): ")).trim().toUpperCase();
+        if (inputConsole === "PS3" || inputConsole === "PS4" || inputConsole === "PS5") {
+            consoleType = inputConsole;
+            break;
+        }
+        console.log("[ERROR] Tipe konsol tidak valid! Pilih antara PS3, PS4, atau PS5.");
+    }
+
+    // 3. Validasi Paket Durasi Sewa (1, 2, atau 4 jam)
+    let durationHours: number = 0;
+    while (true) {
+        const inputDuration: string = (await askQuestion("Pilih Paket Durasi Sewa (1 / 2 / 4 jam): ")).trim();
+        const parsedDuration: number = Number(inputDuration);
+        if (!isNaN(parsedDuration) && (parsedDuration === 1 || parsedDuration === 2 || parsedDuration === 4)) {
+            durationHours = parsedDuration;
+            break;
+        }
+        console.log("[ERROR] Durasi tidak valid! Masukkan angka 1, 2, atau 4.");
+    }
+
+    // 4. Validasi Status Member (Y / N)
+    let isMember: boolean = false;
+    while (true) {
+        const inputMember: string = (await askQuestion("Apakah Pelanggan Member? (Y/N): ")).trim().toUpperCase();
+        if (inputMember === "Y") {
+            isMember = true;
+            break;
+        } else if (inputMember === "N") {
+            isMember = false;
+            break;
+        }
+        console.log("[ERROR] Input tidak valid! Harap masukkan Y atau N.");
+    }
+
+    // 5. Hitung biaya rental dan diskon
+    const { discount, total } = calculateRentalCost(consoleType, durationHours, isMember);
+    const subtotal: number = total + discount;
+
+    // 6. Generate ID unik & simpan ke array transactions
+    const id: string = `RNT-${String(transactionCounter).padStart(3, "0")}`;
+    transactionCounter++;
+
+    const newTransaction: RentalTransaction = {
+        id,
+        customerName,
+        consoleType,
+        durationHours,
+        isMember,
+        discount,
+        totalCost: total
+    };
+
+    transactions.push(newTransaction);
+
+    // 7. Tampilkan rincian transaksi & pesan konfirmasi
+    console.log("\n------------------------------------------");
+    console.log("[SUCCESS] Transaksi rental berhasil ditambahkan!");
+    console.log(`ID Transaksi   : ${newTransaction.id}`);
+    console.log(`Nama Pelanggan : ${newTransaction.customerName}`);
+    console.log(`Tipe Konsol    : ${newTransaction.consoleType}`);
+    console.log(`Durasi Sewa    : ${newTransaction.durationHours} Jam`);
+    console.log(`Status Member  : ${newTransaction.isMember ? "Member" : "Non-Member"}`);
+    console.log(`Biaya Dasar    : Rp${subtotal.toLocaleString("id-ID")}`);
+    console.log(`Diskon Member  : Rp${newTransaction.discount.toLocaleString("id-ID")}`);
+    console.log(`Total Biaya    : Rp${newTransaction.totalCost.toLocaleString("id-ID")}`);
+    console.log("------------------------------------------");
 }
 
 // Fungsi 3: Menampilkan data transaksi (Read - akan dilengkapi di Progress 4)
@@ -110,7 +196,7 @@ async function mainMenu(): Promise<void> {
         // Percabangan switch untuk mengarahkan pilihan menu
         switch (choice.trim()) {
             case "1":
-                createTransaction();
+                await createTransaction();
                 break;
             case "2":
                 readTransactions();
