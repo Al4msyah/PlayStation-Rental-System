@@ -34,18 +34,17 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 const readline = __importStar(require("readline"));
-// Array global untuk menyimpan daftar transaksi selama sesi berjalan
-let transactions = [];
-// Setup readline untuk menerima input dari terminal
 const rl = readline.createInterface({
     input: process.stdin,
-    output: process.stdout
+    output: process.stdout,
 });
-// Fungsi bantuan untuk mengubah rl.question menjadi Promise
 function askQuestion(query) {
     return new Promise((resolve) => rl.question(query, resolve));
 }
-// Fungsi 1: Menghitung biaya sewa dan diskon member 10%
+// Penyimpanan Data Global & Penghitung ID Otomatis
+const transactions = [];
+let transactionCounter = 1;
+// Fungsi 1: Menghitung Biaya Dasar, Diskon Member (10%), dan Total Biaya
 function calculateRentalCost(consoleType, durationHours, isMember) {
     let hourlyRate = 0;
     if (consoleType === "PS3") {
@@ -57,31 +56,17 @@ function calculateRentalCost(consoleType, durationHours, isMember) {
     else if (consoleType === "PS5") {
         hourlyRate = 15000;
     }
-    const subtotal = hourlyRate * durationHours;
-    let discount = 0;
-    const discountRate = 0.1;
-    // Nested if untuk validasi syarat diskon member (minimal Rp50.000)
-    if (isMember) {
-        if (subtotal >= 50000 && durationHours >= 1) {
-            if (discountRate > 0) {
-                discount = subtotal * discountRate;
-            }
-        }
-    }
-    let total = subtotal;
-    total -= discount;
-    return {
-        baseCost: subtotal,
-        discount: discount,
-        totalCost: total
-    };
+    const baseCost = hourlyRate * durationHours;
+    const discount = isMember ? baseCost * 0.1 : 0;
+    const totalCost = baseCost - discount;
+    return { baseCost, discount, totalCost };
 }
-// Fungsi 2: Menambah transaksi baru (Create - Progress 3)
+// Fungsi 2: Menambah Transaksi Rental Baru (Create - Progress 3)
 async function createTransaction() {
     console.log("\n========================================");
     console.log("   TAMBAH TRANSAKSI RENTAL (CREATE)     ");
     console.log("========================================");
-    // Validasi Nama Pelanggan
+    // 1. Validasi Nama Pelanggan
     let customerName = "";
     while (customerName === "") {
         customerName = (await askQuestion("Masukkan Nama Pelanggan: ")).trim();
@@ -89,29 +74,29 @@ async function createTransaction() {
             console.log("[ERROR] Nama pelanggan tidak boleh kosong!");
         }
     }
-    // Validasi Tipe Konsol
+    // 2. Validasi Tipe Konsol
     let consoleType = "";
     while (consoleType !== "PS3" && consoleType !== "PS4" && consoleType !== "PS5") {
-        consoleType = (await askQuestion("Pilih Tipe Konsol (PS3/PS4/PS5): "))
+        consoleType = (await askQuestion("Pilih Tipe Konsol (PS3 / PS4 / PS5): "))
             .trim()
             .toUpperCase();
         if (consoleType !== "PS3" && consoleType !== "PS4" && consoleType !== "PS5") {
             console.log("[ERROR] Tipe konsol tidak valid! Pilih antara PS3, PS4, atau PS5.");
         }
     }
-    // Validasi Paket Durasi Sewa
+    // 3. Validasi Paket Durasi Sewa
     let durationHours = 0;
     while (durationHours !== 1 && durationHours !== 2 && durationHours !== 4) {
-        const durationInput = (await askQuestion("Pilih Paket Durasi Sewa (1 / 2 / 4 jam): ")).trim();
-        const parsedDuration = Number(durationInput);
-        if (!isNaN(parsedDuration) && (parsedDuration === 1 || parsedDuration === 2 || parsedDuration === 4)) {
-            durationHours = parsedDuration;
+        const inputDuration = (await askQuestion("Pilih Paket Durasi Sewa (1 / 2 / 4 jam): ")).trim();
+        const parsed = Number(inputDuration);
+        if (!isNaN(parsed) && (parsed === 1 || parsed === 2 || parsed === 4)) {
+            durationHours = parsed;
         }
         else {
             console.log("[ERROR] Durasi tidak valid! Masukkan angka 1, 2, atau 4.");
         }
     }
-    // Validasi Status Member
+    // 4. Validasi Status Member
     let memberInput = "";
     while (memberInput !== "Y" && memberInput !== "N") {
         memberInput = (await askQuestion("Apakah Pelanggan Member? (Y/N): "))
@@ -122,33 +107,34 @@ async function createTransaction() {
         }
     }
     const isMember = memberInput === "Y";
-    // Hitung biaya dan buat ID transaksi otomatis
-    const costResult = calculateRentalCost(consoleType, durationHours, isMember);
-    const id = "RNT-" + String(transactions.length + 1).padStart(3, "0");
+    // Generate ID & Hitung Biaya
+    const id = `RNT-${String(transactionCounter).padStart(3, "0")}`;
+    transactionCounter++;
+    const costDetails = calculateRentalCost(consoleType, durationHours, isMember);
     const newTransaction = {
-        id: id,
-        customerName: customerName,
-        consoleType: consoleType,
-        durationHours: durationHours,
-        isMember: isMember,
-        discount: costResult.discount,
-        totalCost: costResult.totalCost
+        id,
+        customerName,
+        consoleType,
+        durationHours,
+        isMember,
+        discount: costDetails.discount,
+        totalCost: costDetails.totalCost,
     };
     transactions.push(newTransaction);
-    console.log("\n[SUCCESS] Transaksi rental berhasil ditambahkan!");
+    console.log("\n[SUCCESS] Transaksi berhasil ditambahkan!");
     console.log(`ID Transaksi   : ${newTransaction.id}`);
     console.log(`Nama Pelanggan : ${newTransaction.customerName}`);
     console.log(`Tipe Konsol    : ${newTransaction.consoleType}`);
     console.log(`Durasi Sewa    : ${newTransaction.durationHours} Jam`);
     console.log(`Status Member  : ${newTransaction.isMember ? "Member" : "Non-Member"}`);
-    console.log(`Biaya Dasar    : Rp${costResult.baseCost.toLocaleString("id-ID")}`);
+    console.log(`Biaya Dasar    : Rp${costDetails.baseCost.toLocaleString("id-ID")}`);
     console.log(`Diskon Member  : Rp${newTransaction.discount.toLocaleString("id-ID")}`);
     console.log(`Total Biaya    : Rp${newTransaction.totalCost.toLocaleString("id-ID")}`);
 }
-// Fungsi 3: Menampilkan daftar dan detail transaksi (Read - Progress 4)
+// Fungsi 3: Menampilkan Daftar & Detail Transaksi (Read - Progress 4)
 async function readTransactions() {
     console.log("\n==================================================================");
-    console.log("                 DAFTAR TRANSAKSI RENTAL (READ)                   ");
+    console.log("                   DAFTAR TRANSAKSI RENTAL (READ)                 ");
     console.log("==================================================================");
     if (transactions.length === 0) {
         console.log("[INFO] Belum ada data transaksi yang tercatat.");
@@ -169,18 +155,18 @@ async function readTransactions() {
     const viewDetail = (await askQuestion("Ingin melihat detail transaksi berdasarkan ID? (Y/N): ")).trim().toUpperCase();
     if (viewDetail === "Y") {
         const targetId = (await askQuestion("Masukkan ID Transaksi (contoh: RNT-001): ")).trim().toUpperCase();
-        const foundTransaction = transactions.find((trx) => trx.id === targetId);
-        if (foundTransaction) {
-            const baseCost = foundTransaction.totalCost + foundTransaction.discount;
+        const foundTrx = transactions.find((trx) => trx.id === targetId);
+        if (foundTrx) {
+            const baseCost = foundTrx.totalCost + foundTrx.discount;
             console.log("\n--- DETAIL TRANSAKSI ---");
-            console.log(`ID Transaksi   : ${foundTransaction.id}`);
-            console.log(`Nama Pelanggan : ${foundTransaction.customerName}`);
-            console.log(`Tipe Konsol    : ${foundTransaction.consoleType}`);
-            console.log(`Durasi Sewa    : ${foundTransaction.durationHours} Jam`);
-            console.log(`Status Member  : ${foundTransaction.isMember ? "Member" : "Non-Member"}`);
+            console.log(`ID Transaksi   : ${foundTrx.id}`);
+            console.log(`Nama Pelanggan : ${foundTrx.customerName}`);
+            console.log(`Tipe Konsol    : ${foundTrx.consoleType}`);
+            console.log(`Durasi Sewa    : ${foundTrx.durationHours} Jam`);
+            console.log(`Status Member  : ${foundTrx.isMember ? "Member" : "Non-Member"}`);
             console.log(`Biaya Dasar    : Rp${baseCost.toLocaleString("id-ID")}`);
-            console.log(`Diskon (10%)   : Rp${foundTransaction.discount.toLocaleString("id-ID")}`);
-            console.log(`Total Biaya    : Rp${foundTransaction.totalCost.toLocaleString("id-ID")}`);
+            console.log(`${foundTrx.isMember ? "Diskon (10%)  " : "Diskon Member "} : Rp${foundTrx.discount.toLocaleString("id-ID")}`);
+            console.log(`Total Biaya    : Rp${foundTrx.totalCost.toLocaleString("id-ID")}`);
             console.log("------------------------");
         }
         else {
@@ -188,13 +174,157 @@ async function readTransactions() {
         }
     }
 }
-// Placeholder fitur Progress 5 & 6
-function updateTransaction() {
-    console.log("\n[INFO] Fitur Update akan diimplementasikan pada Progress 5.");
+// Fungsi 4: Mengubah data transaksi berdasarkan ID (Update - Progress 5)
+async function updateTransaction() {
+    console.log("\n==================================================================");
+    console.log("                UBAH DATA TRANSAKSI RENTAL (UPDATE)               ");
+    console.log("==================================================================");
+    if (transactions.length === 0) {
+        console.log("[INFO] Belum ada data transaksi yang tercatat.");
+        return;
+    }
+    // Tampilkan daftar singkat agar pengguna mudah melihat ID transaksi
+    console.log("ID      | Nama Pelanggan | Konsol | Durasi | Member | Total Biaya");
+    console.log("------------------------------------------------------------------");
+    for (let i = 0; i < transactions.length; i++) {
+        const trx = transactions[i];
+        if (!trx)
+            continue;
+        const statusMember = trx.isMember ? "Ya" : "Tidak";
+        console.log(`${trx.id.padEnd(7)} | ${trx.customerName.padEnd(14)} | ${trx.consoleType.padEnd(6)} | ${String(trx.durationHours + " Jam").padEnd(6)} | ${statusMember.padEnd(6)} | Rp${trx.totalCost.toLocaleString("id-ID")}`);
+    }
+    console.log("------------------------------------------------------------------");
+    const targetId = (await askQuestion("Masukkan ID Transaksi yang akan diubah (contoh: RNT-001): ")).trim().toUpperCase();
+    const targetTrx = transactions.find((trx) => trx.id === targetId);
+    if (!targetTrx) {
+        console.log(`\n[ERROR] Transaksi dengan ID "${targetId}" tidak ditemukan.`);
+        return;
+    }
+    console.log(`\n--- DATA SAAT INI (${targetTrx.id}) ---`);
+    console.log(`Nama Pelanggan : ${targetTrx.customerName}`);
+    console.log(`Tipe Konsol    : ${targetTrx.consoleType}`);
+    console.log(`Durasi Sewa    : ${targetTrx.durationHours} Jam`);
+    console.log(`Status Member  : ${targetTrx.isMember ? "Member" : "Non-Member"}`);
+    console.log("-----------------------------------");
+    console.log("Masukkan data baru (tekan Enter jika tidak ingin mengubah):\n");
+    // 1. Update Nama Pelanggan
+    const newNameInput = (await askQuestion(`Nama Pelanggan [${targetTrx.customerName}]: `)).trim();
+    const updatedName = newNameInput !== "" ? newNameInput : targetTrx.customerName;
+    // 2. Update Tipe Konsol
+    let updatedConsole = targetTrx.consoleType;
+    while (true) {
+        const consoleInput = (await askQuestion(`Tipe Konsol (PS3/PS4/PS5) [${targetTrx.consoleType}]: `)).trim().toUpperCase();
+        if (consoleInput === "") {
+            break;
+        }
+        else if (consoleInput === "PS3" || consoleInput === "PS4" || consoleInput === "PS5") {
+            updatedConsole = consoleInput;
+            break;
+        }
+        else {
+            console.log("[ERROR] Tipe konsol tidak valid! Pilih antara PS3, PS4, atau PS5.");
+        }
+    }
+    // 3. Update Paket Durasi Sewa
+    let updatedDuration = targetTrx.durationHours;
+    while (true) {
+        const durationInput = (await askQuestion(`Paket Durasi Sewa (1 / 2 / 4 jam) [${targetTrx.durationHours}]: `)).trim();
+        if (durationInput === "") {
+            break;
+        }
+        const parsedDuration = Number(durationInput);
+        if (!isNaN(parsedDuration) && (parsedDuration === 1 || parsedDuration === 2 || parsedDuration === 4)) {
+            updatedDuration = parsedDuration;
+            break;
+        }
+        else {
+            console.log("[ERROR] Durasi tidak valid! Masukkan angka 1, 2, atau 4.");
+        }
+    }
+    // 4. Update Status Member
+    let updatedIsMember = targetTrx.isMember;
+    while (true) {
+        const currentMemberLabel = targetTrx.isMember ? "Y" : "N";
+        const memberInput = (await askQuestion(`Apakah Pelanggan Member? (Y/N) [${currentMemberLabel}]: `)).trim().toUpperCase();
+        if (memberInput === "") {
+            break;
+        }
+        else if (memberInput === "Y" || memberInput === "N") {
+            updatedIsMember = memberInput === "Y";
+            break;
+        }
+        else {
+            console.log("[ERROR] Input tidak valid! Masukkan Y atau N.");
+        }
+    }
+    // Hitung ulang biaya berdasarkan data terbaru
+    const recalculated = calculateRentalCost(updatedConsole, updatedDuration, updatedIsMember);
+    targetTrx.customerName = updatedName;
+    targetTrx.consoleType = updatedConsole;
+    targetTrx.durationHours = updatedDuration;
+    targetTrx.isMember = updatedIsMember;
+    targetTrx.discount = recalculated.discount;
+    targetTrx.totalCost = recalculated.totalCost;
+    console.log("\n[SUCCESS] Data transaksi berhasil diperbarui!");
+    console.log(`ID Transaksi   : ${targetTrx.id}`);
+    console.log(`Nama Pelanggan : ${targetTrx.customerName}`);
+    console.log(`Tipe Konsol    : ${targetTrx.consoleType}`);
+    console.log(`Durasi Sewa    : ${targetTrx.durationHours} Jam`);
+    console.log(`Status Member  : ${targetTrx.isMember ? "Member" : "Non-Member"}`);
+    console.log(`Biaya Dasar    : Rp${recalculated.baseCost.toLocaleString("id-ID")}`);
+    console.log(`Diskon Member  : Rp${targetTrx.discount.toLocaleString("id-ID")}`);
+    console.log(`Total Biaya    : Rp${targetTrx.totalCost.toLocaleString("id-ID")}`);
 }
-function deleteTransaction() {
-    console.log("\n[INFO] Fitur Delete akan diimplementasikan pada Progress 5.");
+// Fungsi 5: Menghapus data transaksi berdasarkan ID (Delete - Progress 5)
+async function deleteTransaction() {
+    console.log("\n==================================================================");
+    console.log("               HAPUS DATA TRANSAKSI RENTAL (DELETE)               ");
+    console.log("==================================================================");
+    if (transactions.length === 0) {
+        console.log("[INFO] Belum ada data transaksi yang tercatat.");
+        return;
+    }
+    // Tampilkan daftar singkat agar pengguna mudah melihat ID transaksi
+    console.log("ID      | Nama Pelanggan | Konsol | Durasi | Member | Total Biaya");
+    console.log("------------------------------------------------------------------");
+    for (let i = 0; i < transactions.length; i++) {
+        const trx = transactions[i];
+        if (!trx)
+            continue;
+        const statusMember = trx.isMember ? "Ya" : "Tidak";
+        console.log(`${trx.id.padEnd(7)} | ${trx.customerName.padEnd(14)} | ${trx.consoleType.padEnd(6)} | ${String(trx.durationHours + " Jam").padEnd(6)} | ${statusMember.padEnd(6)} | Rp${trx.totalCost.toLocaleString("id-ID")}`);
+    }
+    console.log("------------------------------------------------------------------");
+    const targetId = (await askQuestion("Masukkan ID Transaksi yang akan dihapus (contoh: RNT-001): ")).trim().toUpperCase();
+    const targetIndex = transactions.findIndex((trx) => trx.id === targetId);
+    if (targetIndex === -1) {
+        console.log(`\n[ERROR] Transaksi dengan ID "${targetId}" tidak ditemukan.`);
+        return;
+    }
+    const targetTrx = transactions[targetIndex];
+    if (!targetTrx)
+        return;
+    console.log(`\n--- KONFIRMASI PENGHAPUSAN (${targetTrx.id}) ---`);
+    console.log(`Nama Pelanggan : ${targetTrx.customerName}`);
+    console.log(`Tipe Konsol    : ${targetTrx.consoleType} (${targetTrx.durationHours} Jam)`);
+    console.log(`Total Biaya    : Rp${targetTrx.totalCost.toLocaleString("id-ID")}`);
+    console.log("------------------------------------------");
+    let confirmDelete = "";
+    while (confirmDelete !== "Y" && confirmDelete !== "N") {
+        confirmDelete = (await askQuestion("Apakah Anda yakin ingin menghapus transaksi ini? (Y/N): ")).trim().toUpperCase();
+        if (confirmDelete !== "Y" && confirmDelete !== "N") {
+            console.log("[ERROR] Input tidak valid! Masukkan Y atau N.");
+        }
+    }
+    if (confirmDelete === "Y") {
+        transactions.splice(targetIndex, 1);
+        console.log(`\n[SUCCESS] Transaksi dengan ID "${targetId}" berhasil dihapus!`);
+    }
+    else {
+        console.log("\n[INFO] Penghapusan transaksi dibatalkan.");
+    }
 }
+// Placeholder fitur Progress 6
 function searchTransactions() {
     console.log("\n[INFO] Fitur Search akan diimplementasikan pada Progress 6.");
 }
@@ -221,10 +351,10 @@ async function mainMenu() {
                 await readTransactions();
                 break;
             case "3":
-                updateTransaction();
+                await updateTransaction();
                 break;
             case "4":
-                deleteTransaction();
+                await deleteTransaction();
                 break;
             case "5":
                 searchTransactions();
