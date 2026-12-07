@@ -183,7 +183,6 @@ async function updateTransaction() {
         console.log("[INFO] Belum ada data transaksi yang tercatat.");
         return;
     }
-    // Tampilkan daftar singkat agar pengguna mudah melihat ID transaksi
     console.log("ID      | Nama Pelanggan | Konsol | Durasi | Member | Total Biaya");
     console.log("------------------------------------------------------------------");
     for (let i = 0; i < transactions.length; i++) {
@@ -284,7 +283,6 @@ async function deleteTransaction() {
         console.log("[INFO] Belum ada data transaksi yang tercatat.");
         return;
     }
-    // Tampilkan daftar singkat agar pengguna mudah melihat ID transaksi
     console.log("ID      | Nama Pelanggan | Konsol | Durasi | Member | Total Biaya");
     console.log("------------------------------------------------------------------");
     for (let i = 0; i < transactions.length; i++) {
@@ -324,9 +322,84 @@ async function deleteTransaction() {
         console.log("\n[INFO] Penghapusan transaksi dibatalkan.");
     }
 }
-// Placeholder fitur Progress 6
-function searchTransactions() {
-    console.log("\n[INFO] Fitur Search akan diimplementasikan pada Progress 6.");
+// Fungsi 6: Mencari & Memfilter Data Transaksi (Search - Progress 6)
+async function searchTransactions() {
+    console.log("\n==================================================================");
+    console.log("                CARI DATA TRANSAKSI RENTAL (SEARCH)               ");
+    console.log("==================================================================");
+    if (transactions.length === 0) {
+        console.log("[INFO] Belum ada data transaksi yang tercatat.");
+        return;
+    }
+    console.log("Pilih kategori pencarian:");
+    console.log("1. Berdasarkan Nama Pelanggan");
+    console.log("2. Berdasarkan Tipe Konsol (PS3 / PS4 / PS5)");
+    console.log("3. Berdasarkan Status Member (Y / N)");
+    let filterChoice = "";
+    while (filterChoice !== "1" && filterChoice !== "2" && filterChoice !== "3") {
+        filterChoice = (await askQuestion("Masukkan pilihan kategori (1-3): ")).trim();
+        if (filterChoice !== "1" && filterChoice !== "2" && filterChoice !== "3") {
+            console.log("[ERROR] Pilihan tidak valid! Masukkan angka 1, 2, atau 3.");
+        }
+    }
+    let results = [];
+    let searchLabel = "";
+    if (filterChoice === "1") {
+        let keyword = "";
+        while (keyword === "") {
+            keyword = (await askQuestion("Masukkan kata kunci Nama Pelanggan: ")).trim();
+            if (keyword === "") {
+                console.log("[ERROR] Kata kunci nama tidak boleh kosong!");
+            }
+        }
+        searchLabel = `Nama mengandung "${keyword}"`;
+        results = transactions.filter((trx) => trx.customerName.toLowerCase().includes(keyword.toLowerCase()));
+    }
+    else if (filterChoice === "2") {
+        let consoleQuery = "";
+        while (consoleQuery !== "PS3" && consoleQuery !== "PS4" && consoleQuery !== "PS5") {
+            consoleQuery = (await askQuestion("Masukkan Tipe Konsol (PS3 / PS4 / PS5): "))
+                .trim()
+                .toUpperCase();
+            if (consoleQuery !== "PS3" && consoleQuery !== "PS4" && consoleQuery !== "PS5") {
+                console.log("[ERROR] Tipe konsol tidak valid! Pilih PS3, PS4, atau PS5.");
+            }
+        }
+        searchLabel = `Tipe Konsol = ${consoleQuery}`;
+        results = transactions.filter((trx) => trx.consoleType === consoleQuery);
+    }
+    else if (filterChoice === "3") {
+        let memberQuery = "";
+        while (memberQuery !== "Y" && memberQuery !== "N") {
+            memberQuery = (await askQuestion("Cari Pelanggan Member? (Y = Member / N = Non-Member): "))
+                .trim()
+                .toUpperCase();
+            if (memberQuery !== "Y" && memberQuery !== "N") {
+                console.log("[ERROR] Input tidak valid! Masukkan Y atau N.");
+            }
+        }
+        const targetMemberStatus = memberQuery === "Y";
+        searchLabel = `Status = ${targetMemberStatus ? "Member" : "Non-Member"}`;
+        results = transactions.filter((trx) => trx.isMember === targetMemberStatus);
+    }
+    console.log(`\n--- HASIL PENCARIAN (${searchLabel}) ---`);
+    if (results.length === 0) {
+        console.log("[INFO] Tidak ditemukan transaksi yang sesuai dengan kriteria pencarian.");
+        return;
+    }
+    console.log("ID      | Nama Pelanggan | Konsol | Durasi | Member | Total Biaya");
+    console.log("------------------------------------------------------------------");
+    for (let i = 0; i < results.length; i++) {
+        const trx = results[i];
+        if (!trx)
+            continue;
+        const statusMember = trx.isMember ? "Ya" : "Tidak";
+        console.log(`${trx.id.padEnd(7)} | ${trx.customerName.padEnd(14)} | ${trx.consoleType.padEnd(6)} | ${String(trx.durationHours + " Jam").padEnd(6)} | ${statusMember.padEnd(6)} | Rp${trx.totalCost.toLocaleString("id-ID")}`);
+    }
+    console.log("------------------------------------------------------------------");
+    const totalRevenue = results.reduce((sum, trx) => sum + trx.totalCost, 0);
+    console.log(`Total Ditemukan : ${results.length} transaksi`);
+    console.log(`Total Pendapatan: Rp${totalRevenue.toLocaleString("id-ID")}`);
 }
 // Fungsi Utama: Loop Menu Aplikasi
 async function mainMenu() {
@@ -357,7 +430,7 @@ async function mainMenu() {
                 await deleteTransaction();
                 break;
             case "5":
-                searchTransactions();
+                await searchTransactions();
                 break;
             case "6":
                 console.log("\nTerima kasih telah menggunakan sistem ini. Program ditutup.");
